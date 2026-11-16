@@ -58,6 +58,11 @@ export default async function RootLayout({
       <body
         className={`${centuryGothic.variable} ${metropolis.variable} bg-background text-foreground flex min-h-screen flex-col font-sans antialiased`}
       >
+        <Script
+          id="claydar-tracking"
+          src="https://static.claydar.com/init.v1.js?id=cuoFdkKKCq"
+          strategy="afterInteractive"
+        />
         {/* Google Tag Manager */}
         <noscript>
           <iframe

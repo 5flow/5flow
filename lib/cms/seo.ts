@@ -5,7 +5,11 @@ import { wpFetch } from './client';
 
 type Language = string;
 
+// Temporarily use only the metadata defined in frontend code.
+const CMS_SEO_ENABLED = false;
+
 export const getMetadataForCmsUrl = cache(async (url: string): Promise<Pick<Metadata, 'title' | 'description'>> => {
+  if (!CMS_SEO_ENABLED) return {};
   try {
     const result = await wpFetch(`/wp-json/rankmath/v1/getHead?${new URLSearchParams({ url })}`);
     if (result?.success === true && typeof result.head === 'string') return parseRankMathMetadata(result.head);
@@ -34,6 +38,7 @@ export function parseRankMathMetadata(head: string): Pick<Metadata, 'title' | 'd
 }
 
 const getRankMathMetadata = cache(async (type: 'pages' | 'posts', slug: string, language: Language) => {
+  if (!CMS_SEO_ENABLED) return {};
   try {
     // Resolve the real WP permalink: frontend paths and translated slugs differ.
     const query = new URLSearchParams({ slug, lang: language, _fields: 'id,slug,link' });

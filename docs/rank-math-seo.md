@@ -1,5 +1,10 @@
 # Rank Math titles and descriptions
 
+Currently disabled: `CMS_SEO_ENABLED` is `false` in `lib/cms/seo.ts`.
+Titles and descriptions come only from frontend code (existing route defaults,
+or the root layout when a route has no custom values). No Rank Math SEO API
+requests run. The integration below is retained for later reactivation.
+
 WordPress remains the backend at `cms.5flowtech.com`. Keep its search engine
 visibility disabled. The frontend imports only the Rank Math title and meta
 description through `lib/cms/seo.ts`; it does not import CMS robots directives,
