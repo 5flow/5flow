@@ -62,6 +62,12 @@ export async function POST(req: NextRequest) {
     const phone = normalizePhone(body);
 
     const data: WebsiteLeadPayload = {
+      formId:
+        body.formId === 'contact_page_main' ||
+        body.formId === 'global_cta_demo' ||
+        body.formId === 'consulting_talk_to_consultant'
+          ? body.formId
+          : undefined,
       firstName: (body.firstName || '').toString().trim() || undefined,
       lastName: (body.lastName || '').toString().trim(),
       email: (body.email || '').toString().trim(),

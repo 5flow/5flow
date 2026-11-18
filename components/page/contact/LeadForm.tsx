@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { countries as allCountries } from '@/lib/countries';
 import { identifyHubSpotVisitor } from '@/lib/hubspot-browser';
+import { FORM_TRACKING, trackConfirmedFormSubmission, type LeadFormTrackingKey } from '@/lib/form-tracking';
 import { phoneCountryCodes } from '@/lib/phone-country-codes';
 import { cn } from '@/lib/utils';
 import failedAnimation from '@/public/lottie/5flow_failed.json';
@@ -54,6 +55,7 @@ const initialState: FormState = {
 };
 
 type LeadFormProps = {
+  trackingKey: LeadFormTrackingKey;
   title?: ReactNode;
   className?: string;
   titleClassName?: string;
@@ -130,6 +132,7 @@ function getBrowserCountryIso() {
 }
 
 export default function LeadForm({
+  trackingKey,
   title,
   className,
   titleClassName,
@@ -143,6 +146,7 @@ export default function LeadForm({
 }: LeadFormProps) {
   const [values, setValues] = useState<FormState>(initialState);
   const [submitting, setSubmitting] = useState(false);
+  const submissionInFlight = useRef(false);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submissionFeedback, setSubmissionFeedback] = useState<SubmissionFeedback | null>(null);
@@ -334,6 +338,7 @@ export default function LeadForm({
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submissionInFlight.current) return;
     setSubmissionFeedback(null);
 
     if (step < 2) {
@@ -350,6 +355,7 @@ export default function LeadForm({
       return;
     }
 
+    submissionInFlight.current = true;
     setSubmitting(true);
     try {
       const sourcePage = window.location.pathname;
@@ -361,6 +367,7 @@ export default function LeadForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...values,
+          formId: FORM_TRACKING[trackingKey].form_id,
           phone: fullPhone,
           sourcePage,
           sourceUrl,
@@ -368,7 +375,8 @@ export default function LeadForm({
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || 'Submission failed');
+      if (!res.ok || json?.ok !== true) throw new Error(json?.error || 'Submission failed');
+      trackConfirmedFormSubmission(trackingKey, sourcePage);
       identifyHubSpotVisitor({
         email: values.email,
         firstname: values.firstName || undefined,
@@ -393,6 +401,7 @@ export default function LeadForm({
         toast.error(message);
       }
     } finally {
+      submissionInFlight.current = false;
       setSubmitting(false);
     }
   }

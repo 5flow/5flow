@@ -1,5 +1,6 @@
 import { wpFetch } from './client';
 import type { DownloadCardItem } from '@/lib/resources/downloads';
+import type { DownloadFormTrackingKey } from '@/lib/form-tracking';
 
 type WpCategory = {
   id: number;
@@ -32,6 +33,12 @@ type WpDownloadPost = {
 };
 
 const DOWNLOADS_CATEGORY_SLUGS = ['downloads', 'download'];
+
+// Fixed CMS record IDs: titles, slugs and file URLs may change independently.
+const DOWNLOAD_TRACKING_BY_POST_ID: Readonly<Record<number, DownloadFormTrackingKey>> = {
+  363: 'geoDownload',
+  359: 'artworkDownload',
+};
 
 function decodeHtmlEntities(text: string) {
   return text
@@ -100,6 +107,7 @@ function mapDownload(post: WpDownloadPost): DownloadCardItem {
   const href = resolveAcfFile(post.acf?.download_file) || post.acf?.download_url || '#';
 
   return {
+    trackingKey: DOWNLOAD_TRACKING_BY_POST_ID[post.id],
     title,
     desc,
     image,

@@ -1,13 +1,14 @@
 'use client';
 
 import Link from '@/components/core/localized-link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MoveLeftIcon, MoveRightIcon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { identifyHubSpotVisitor } from '@/lib/hubspot-browser';
+import { trackConfirmedFormSubmission } from '@/lib/form-tracking';
 import type { DownloadCardItem } from '@/lib/resources/downloads';
 
 type DownloadLeadFormProps = {
@@ -66,6 +67,7 @@ export default function DownloadLeadForm({ item, onClose }: DownloadLeadFormProp
   const [values, setValues] = useState<FormState>(initialState);
   const [step, setStep] = useState<1 | 2>(1);
   const [submitting, setSubmitting] = useState(false);
+  const submissionInFlight = useRef(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
 
   function onChange<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -95,6 +97,12 @@ export default function DownloadLeadForm({ item, onClose }: DownloadLeadFormProp
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submissionInFlight.current) return;
+
+    if (step === 1) {
+      goToPolicyStep();
+      return;
+    }
 
     if (!validateEmail()) {
       setStep(1);
@@ -108,9 +116,11 @@ export default function DownloadLeadForm({ item, onClose }: DownloadLeadFormProp
       return;
     }
 
+    submissionInFlight.current = true;
     setSubmitting(true);
 
     try {
+      const sourcePage = window.location.pathname;
       const res = await fetch('/api/download-lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -118,14 +128,17 @@ export default function DownloadLeadForm({ item, onClose }: DownloadLeadFormProp
           ...values,
           downloadedResource: item.title,
           downloadedResourceUrl: item.href,
-          sourcePage: window.location.pathname,
+          sourcePage,
           sourceUrl: window.location.href,
           referrer: document.referrer || undefined,
         }),
       });
 
       const json = await res.json();
-      if (!res.ok) throw new Error(json?.detail || json?.error || 'Submission failed');
+      if (!res.ok || json?.ok !== true) throw new Error(json?.detail || json?.error || 'Submission failed');
+      if (item.trackingKey) {
+        trackConfirmedFormSubmission(item.trackingKey, sourcePage);
+      }
       identifyHubSpotVisitor({ email: values.email });
 
       toast.success('Thanks! Your download is ready.');
@@ -139,6 +152,7 @@ export default function DownloadLeadForm({ item, onClose }: DownloadLeadFormProp
       const message = err instanceof Error ? err.message : 'Submission failed';
       toast.error(message);
     } finally {
+      submissionInFlight.current = false;
       setSubmitting(false);
     }
   }

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:forms": "node --test tests/form-tracking.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

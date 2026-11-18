@@ -5,8 +5,10 @@ import InlineHighlight from '@/components/core/inline-highlight';
 import FullBleedLines from '@/components/core/full-bleed-lines';
 import LeadForm from '@/components/page/contact/LeadForm';
 import HighlightedCmsText from '@/components/core/highlighted-cms-text';
+import type { LeadFormTrackingKey } from '@/lib/form-tracking';
 
 type ContactProps = {
+  trackingKey?: LeadFormTrackingKey;
   leadingText?: string;
   highlightedText?: string;
   trailingText?: string;
@@ -22,6 +24,7 @@ type ContactProps = {
 };
 
 export function Contact({
+  trackingKey = 'globalCta',
   leadingText = 'Built for the way brands',
   highlightedText = 'work today.',
   trailingText = '',
@@ -62,6 +65,7 @@ export function Contact({
         <div className="relative w-full">
           <div className="bg-primary relative flex w-full flex-col items-center justify-between overflow-hidden rounded-2xl px-4 py-8 md:flex-row md:items-center md:px-16 md:py-12">
             <LeadForm
+              trackingKey={trackingKey}
               className="z-20 w-full items-start justify-center md:w-[64%]"
               buttonHeightClassName="h-12"
               fieldClassName="min-h-14 text-base md:text-lg"

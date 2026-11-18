@@ -10,6 +10,7 @@ export type DownloadLeadPayload = {
 };
 
 export type WebsiteLeadPayload = {
+  formId?: 'contact_page_main' | 'global_cta_demo' | 'consulting_talk_to_consultant';
   firstName?: string;
   lastName: string;
   email: string;
@@ -97,7 +98,8 @@ function buildWebsiteLeadProperties(payload: WebsiteLeadPayload) {
       jobtitle: payload.position || undefined,
       zip: payload.zip || undefined,
       country: payload.country,
-      [HUBSPOT_CONTACT_PROPERTIES.formType]: payload.requestType,
+      [HUBSPOT_CONTACT_PROPERTIES.formType]:
+        payload.formId === 'consulting_talk_to_consultant' ? 'Consulting Form' : payload.requestType,
       [HUBSPOT_CONTACT_PROPERTIES.formSourceUrl]: payload.sourceUrl,
       [HUBSPOT_CONTACT_PROPERTIES.formSourcePage]: payload.sourcePage || payload.sourceUrl,
       [HUBSPOT_CONTACT_PROPERTIES.formReferrer]: payload.referrer || undefined,
