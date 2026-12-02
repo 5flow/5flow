@@ -7,6 +7,8 @@ import { centuryGothic, metropolis } from '@/lib/fonts';
 import { hideTranslationWidget, customizeAccessibilityWidget } from '@/lib/accessibility-widget';
 import { Toaster } from '@/components/ui/sonner';
 import { HubSpotPageTracker } from '@/components/core/hubspot-page-tracker';
+import { Suspense } from 'react';
+import LandingAttributionCapture from '@/components/core/landing-attribution-capture';
 import { Footer } from '@/components/layout';
 import { ServerCtaV2 } from '@/components/layout/cta-v2.server';
 import { ServerNavigation } from '@/components/layout/navigation.server';
@@ -89,6 +91,9 @@ export default async function RootLayout({
         <SiteLanguageProvider initialLanguage={initialLanguage}>
           <ReactLenis root />
           <HubSpotPageTracker />
+          <Suspense fallback={null}>
+            <LandingAttributionCapture />
+          </Suspense>
           <ServerNavigation />
           <main className="relative flex-1">
             {/* <PatternOverlay side="both" margin="container" containerAlign="outside" /> */}

@@ -5,6 +5,8 @@ import { MoveUpRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { identifyHubSpotVisitor } from '@/lib/hubspot-browser';
+import { getSubmissionAttribution } from '@/lib/form-attribution';
+import FormAttributionFields from '@/components/core/form-attribution-fields';
 
 const STORAGE_KEY = 'podcast-notification-popup-dismissed';
 
@@ -58,6 +60,7 @@ export default function PodcastNotificationPopup() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...getSubmissionAttribution(),
           email: trimmedEmail,
           sourcePage: window.location.pathname,
           sourceUrl: window.location.href,
@@ -110,6 +113,7 @@ export default function PodcastNotificationPopup() {
         </div>
 
         <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
+          <FormAttributionFields />
           <label htmlFor="podcast-notification-email" className="sr-only">
             Email
           </label>

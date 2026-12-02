@@ -65,15 +65,14 @@ declare global {
 }
 
 // Call only from the confirmed API-success branch, never from a render effect.
-export function trackConfirmedFormSubmission(key: FormTrackingKey, pagePath: string) {
+export function trackConfirmedFormSubmission(key: FormTrackingKey, pagePath: string, hsFormGuid: string | null = null) {
   if (typeof window === 'undefined') return;
 
   const event: FormSubmissionEvent = {
     ...FORM_TRACKING[key],
     page_path: pagePath,
     page_language: isGermanPath(pagePath) ? 'de' : 'en',
-    // These custom forms use the CRM contacts API, not embedded HubSpot forms.
-    hs_form_guid: null,
+    hs_form_guid: hsFormGuid,
   };
 
   try {

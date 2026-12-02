@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createOrUpdateHubSpotPodcastNotificationLead, PodcastNotificationPayload } from '@/lib/hubspot';
+import { readSubmissionAttribution } from '@/lib/form-attribution';
 
 function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     const data: PodcastNotificationPayload = {
+      ...readSubmissionAttribution(body, req.cookies.get('hubspotutk')?.value),
       email: (body.email || '').toString().trim(),
       formType: 'Podcast notification newsletter',
       sourcePage: body.sourcePage ? body.sourcePage.toString().trim() : undefined,

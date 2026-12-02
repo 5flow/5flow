@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createOrUpdateHubSpotWebsiteLead, WebsiteLeadPayload } from '@/lib/hubspot';
+import { readSubmissionAttribution } from '@/lib/form-attribution';
 
 function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
     const phone = normalizePhone(body);
 
     const data: WebsiteLeadPayload = {
+      ...readSubmissionAttribution(body, req.cookies.get('hubspotutk')?.value),
       formId:
         body.formId === 'contact_page_main' ||
         body.formId === 'global_cta_demo' ||
@@ -98,7 +100,7 @@ export async function POST(req: NextRequest) {
 
     const result = await createOrUpdateHubSpotWebsiteLead(data);
 
-    return NextResponse.json({ ok: true, result });
+    return NextResponse.json({ ok: true, result, hsFormGuid: 'formGuid' in result ? result.formGuid : null });
   } catch (err: unknown) {
     console.error('HubSpot lead submission failed', err);
     const message = err instanceof Error ? err.message : 'Unknown error';

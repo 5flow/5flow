@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { countries as allCountries } from '@/lib/countries';
 import { identifyHubSpotVisitor } from '@/lib/hubspot-browser';
+import { getSubmissionAttribution } from '@/lib/form-attribution';
+import FormAttributionFields from '@/components/core/form-attribution-fields';
 import { FORM_TRACKING, trackConfirmedFormSubmission, type LeadFormTrackingKey } from '@/lib/form-tracking';
 import { phoneCountryCodes } from '@/lib/phone-country-codes';
 import { cn } from '@/lib/utils';
@@ -367,6 +369,7 @@ export default function LeadForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...values,
+          ...getSubmissionAttribution(),
           formId: FORM_TRACKING[trackingKey].form_id,
           phone: fullPhone,
           sourcePage,
@@ -417,6 +420,7 @@ export default function LeadForm({
       }}
       className={cn('relative flex flex-1 flex-col gap-6', className)}
     >
+      <FormAttributionFields />
       {feedbackMode === 'inline' && submissionFeedback ? (
         <div
           role="status"

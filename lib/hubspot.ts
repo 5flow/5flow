@@ -1,4 +1,6 @@
-export type DownloadLeadPayload = {
+import { ATTRIBUTION_FIELDS, readSubmissionAttribution, type SubmissionAttribution } from '@/lib/form-attribution';
+
+export type DownloadLeadPayload = SubmissionAttribution & {
   email: string;
   formType: string;
   consentContact?: boolean;
@@ -9,7 +11,7 @@ export type DownloadLeadPayload = {
   referrer?: string;
 };
 
-export type WebsiteLeadPayload = {
+export type WebsiteLeadPayload = SubmissionAttribution & {
   formId?: 'contact_page_main' | 'global_cta_demo' | 'consulting_talk_to_consultant';
   firstName?: string;
   lastName: string;
@@ -28,7 +30,7 @@ export type WebsiteLeadPayload = {
   referrer?: string;
 };
 
-export type PodcastNotificationPayload = {
+export type PodcastNotificationPayload = SubmissionAttribution & {
   email: string;
   formType: string;
   sourcePage?: string;
@@ -69,9 +71,17 @@ function getOneToOneSubscriptionId() {
   return process.env.HUBSPOT_ONE_TO_ONE_SUBSCRIPTION_ID || DEFAULT_ONE_TO_ONE_SUBSCRIPTION_ID;
 }
 
+function attributionProperties(payload: SubmissionAttribution) {
+  const attribution = readSubmissionAttribution(payload);
+  return Object.fromEntries(
+    ATTRIBUTION_FIELDS.filter(field => attribution[field]).map(field => [field, attribution[field]])
+  );
+}
+
 function buildContactProperties(payload: DownloadLeadPayload) {
   return Object.fromEntries(
     Object.entries({
+      ...attributionProperties(payload),
       email: payload.email,
       [HUBSPOT_CONTACT_PROPERTIES.formType]: payload.formType,
       [HUBSPOT_CONTACT_PROPERTIES.formSourceUrl]: payload.sourceUrl,
@@ -89,6 +99,7 @@ function buildContactProperties(payload: DownloadLeadPayload) {
 function buildWebsiteLeadProperties(payload: WebsiteLeadPayload) {
   return Object.fromEntries(
     Object.entries({
+      ...attributionProperties(payload),
       firstname: payload.firstName || undefined,
       lastname: payload.lastName,
       email: payload.email,
@@ -112,6 +123,7 @@ function buildWebsiteLeadProperties(payload: WebsiteLeadPayload) {
 function buildPodcastNotificationProperties(payload: PodcastNotificationPayload) {
   return Object.fromEntries(
     Object.entries({
+      ...attributionProperties(payload),
       email: payload.email,
       [HUBSPOT_CONTACT_PROPERTIES.formType]: payload.formType,
       [HUBSPOT_CONTACT_PROPERTIES.formSourceUrl]: payload.sourceUrl,
@@ -141,6 +153,70 @@ async function hubSpotFetch(path: string, init: RequestInit) {
   return { res, json };
 }
 
+type SubmissionKind = 'lead' | 'consulting' | 'download' | 'podcast';
+const FORM_ID_ENV: Record<SubmissionKind, string> = {
+  lead: 'HUBSPOT_LEAD_FORM_ID',
+  consulting: 'HUBSPOT_CONSULTING_FORM_ID',
+  download: 'HUBSPOT_DOWNLOAD_FORM_ID',
+  podcast: 'HUBSPOT_PODCAST_FORM_ID',
+};
+const warnedMissingForms = new Set<SubmissionKind>();
+
+// Forms API context associates the existing visitor cookie with this submission.
+// A hutk value sent as a CRM contact property would not establish that association.
+async function submitConfiguredHubSpotForm(
+  kind: SubmissionKind,
+  properties: Record<string, string | undefined>,
+  payload: SubmissionAttribution & { sourceUrl?: string }
+) {
+  const formGuid = process.env[FORM_ID_ENV[kind]] || process.env.HUBSPOT_FORM_ID;
+  if (!formGuid) {
+    if (!warnedMissingForms.has(kind)) {
+      console.warn(`HubSpot ${kind} form GUID is not configured; using Contacts API without hutk form context.`);
+      warnedMissingForms.add(kind);
+    }
+    return null;
+  }
+
+  const portalId = process.env.HUBSPOT_PORTAL_ID;
+  if (!portalId || !/^\d+$/.test(portalId) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(formGuid)) {
+    throw new Error(`Invalid HubSpot Forms API configuration for ${kind}`);
+  }
+
+  const hutk = readSubmissionAttribution(payload).hutk;
+  let pageUri: string | undefined;
+  try {
+    const url = new URL(payload.sourceUrl || '');
+    if (url.protocol === 'https:' || url.protocol === 'http:') pageUri = url.href;
+  } catch {
+    // A missing page URI does not prevent a form submission.
+  }
+
+  const response = await fetch(
+    `https://api.hsforms.com/submissions/v3/integration/secure/submit/${portalId}/${formGuid}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${getHubSpotToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fields: Object.entries(properties)
+          .filter(([, value]) => value !== undefined && value !== '')
+          .map(([name, value]) => ({ objectTypeId: '0-1', name, value })),
+        context: { ...(hutk ? { hutk } : {}), ...(pageUri ? { pageUri } : {}) },
+      }),
+      cache: 'no-store',
+    }
+  );
+
+  // Never fall back to a second lead write after an unsuccessful/ambiguous form request.
+  if (!response.ok) {
+    throw new Error(`HubSpot ${kind} form submission failed: ${response.status}`);
+  }
+  return { formGuid };
+}
+
 async function subscribeToOneToOne(payload: {
   email: string;
   consent?: boolean;
@@ -166,6 +242,8 @@ async function subscribeToOneToOne(payload: {
 
 export async function createOrUpdateHubSpotDownloadLead(payload: DownloadLeadPayload) {
   const properties = buildContactProperties(payload);
+  const formResult = await submitConfiguredHubSpotForm('download', properties, payload);
+  if (formResult) return formResult;
 
   const update = await hubSpotFetch(`/crm/v3/objects/contacts/${encodeURIComponent(payload.email)}?idProperty=email`, {
     method: 'PATCH',
@@ -194,6 +272,20 @@ export async function createOrUpdateHubSpotDownloadLead(payload: DownloadLeadPay
 
 export async function createOrUpdateHubSpotWebsiteLead(payload: WebsiteLeadPayload) {
   const properties = buildWebsiteLeadProperties(payload);
+  const formResult = await submitConfiguredHubSpotForm(
+    payload.formId === 'consulting_talk_to_consultant' ? 'consulting' : 'lead',
+    properties,
+    payload
+  );
+  if (formResult) {
+    await subscribeToOneToOne({
+      email: payload.email,
+      consent: payload.consentMarketing,
+      formLabel: 'website contact',
+      consentLabel: 'marketing information subscription',
+    });
+    return formResult;
+  }
 
   const update = await hubSpotFetch(`/crm/v3/objects/contacts/${encodeURIComponent(payload.email)}?idProperty=email`, {
     method: 'PATCH',
@@ -235,6 +327,8 @@ export async function createOrUpdateHubSpotWebsiteLead(payload: WebsiteLeadPaylo
 
 export async function createOrUpdateHubSpotPodcastNotificationLead(payload: PodcastNotificationPayload) {
   const properties = buildPodcastNotificationProperties(payload);
+  const formResult = await submitConfiguredHubSpotForm('podcast', properties, payload);
+  if (formResult) return formResult;
 
   const update = await hubSpotFetch(`/crm/v3/objects/contacts/${encodeURIComponent(payload.email)}?idProperty=email`, {
     method: 'PATCH',

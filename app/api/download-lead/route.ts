@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createOrUpdateHubSpotDownloadLead, DownloadLeadPayload } from '@/lib/hubspot';
+import { readSubmissionAttribution } from '@/lib/form-attribution';
 
 function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     const data: DownloadLeadPayload = {
+      ...readSubmissionAttribution(body, req.cookies.get('hubspotutk')?.value),
       email: (body.email || '').toString().trim(),
       formType: 'Download',
       consentContact: Boolean(body.consentContact),
@@ -64,7 +66,12 @@ export async function POST(req: NextRequest) {
 
     const result = await createOrUpdateHubSpotDownloadLead(data);
 
-    return NextResponse.json({ ok: true, result, downloadUrl: data.downloadedResourceUrl });
+    return NextResponse.json({
+      ok: true,
+      result,
+      hsFormGuid: 'formGuid' in result ? result.formGuid : null,
+      downloadUrl: data.downloadedResourceUrl,
+    });
   } catch (err: unknown) {
     console.error('Download lead submission failed', err);
     const message = err instanceof Error ? err.message : 'Unknown error';

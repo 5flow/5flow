@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { identifyHubSpotVisitor } from '@/lib/hubspot-browser';
+import { getSubmissionAttribution } from '@/lib/form-attribution';
+import FormAttributionFields from '@/components/core/form-attribution-fields';
 import { trackConfirmedFormSubmission } from '@/lib/form-tracking';
 import type { DownloadCardItem } from '@/lib/resources/downloads';
 
@@ -126,6 +128,7 @@ export default function DownloadLeadForm({ item, onClose }: DownloadLeadFormProp
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...values,
+          ...getSubmissionAttribution(),
           downloadedResource: item.title,
           downloadedResourceUrl: item.href,
           sourcePage,
@@ -177,6 +180,7 @@ export default function DownloadLeadForm({ item, onClose }: DownloadLeadFormProp
         </Button>
 
         <form onSubmit={submit} className="flex min-h-0 flex-col">
+          <FormAttributionFields />
           <div className="flex min-h-0 flex-col gap-6 overflow-y-auto p-5 pt-6 sm:gap-7 sm:p-8 md:p-10">
             <div className="flex max-w-xl flex-col gap-2.5 pr-10">
               <span className="font-heading text-primary text-xs font-bold tracking-wide uppercase">
