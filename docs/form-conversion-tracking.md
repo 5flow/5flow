@@ -89,6 +89,24 @@ routes normalize and forward the same allowlisted fields. Empty/unavailable valu
 are omitted from HubSpot writes rather than clearing existing contact properties.
 Values are limited to 2048 characters. These fields are not added to GTM events.
 
+If a cached client omits the dedicated campaign fields, all three API routes also
+extract them from `sourceUrl` when it is a valid HTTP(S) URL. This fallback is used
+only when no nonempty explicit campaign fields were received, so a saved landing
+snapshot is never mixed with campaign parameters from a later page.
+
+Website lead submissions also include readable UTM/click-ID lines in
+`n5flow_form_message`. The existing notification template shown by the account
+owner already includes this property, so those values can appear in its Message
+section without changing the email template. Missing values and the visitor's
+`hutk` are not included in the message. Separate email sections or notification
+templates for other form types must be configured in HubSpot.
+
+To verify saved attribution on a contact, search for each exact property in
+HubSpot's View all properties screen. A populated source URL, a blank Campaigns
+card, or an About panel that does not display the UTM fields is not evidence of
+whether the dedicated property values were saved. UTM values alone do not attach
+the contact to a native HubSpot marketing campaign.
+
 ## HubSpot cookie association (next activation step)
 
 The existing `hubspotutk` cookie is read at submission time, sent as `hutk`, and

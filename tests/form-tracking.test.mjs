@@ -491,3 +491,81 @@ test('failed configured form submission is rejected without a fallback duplicate
   );
   assert.equal(requests, 1);
 });
+
+test('source URL fallback recovers all seven fields for clients that omit the attribution payload', () => {
+  const attribution = loadTs('lib/form-attribution.ts');
+  const result = attribution.readSubmissionAttribution({
+    sourceUrl: `https://www.5flowtech.com/?${new URLSearchParams(campaign)}`,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), campaign);
+});
+
+test('source URL fallback never mixes a later campaign into an explicit landing snapshot', () => {
+  const attribution = loadTs('lib/form-attribution.ts');
+  const result = attribution.readSubmissionAttribution({
+    utm_source: 'original-source',
+    sourceUrl: 'https://www.5flowtech.com/?utm_source=later-source&utm_medium=later-medium&gclid=later-click',
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { utm_source: 'original-source' });
+});
+
+test('malformed or non-HTTP source URLs do not create attribution or block submissions', () => {
+  const attribution = loadTs('lib/form-attribution.ts');
+  for (const sourceUrl of ['not a URL', 'javascript:alert(1)?utm_source=bad', null, { utm_source: 'bad' }]) {
+    assert.deepEqual(Object.keys(attribution.readSubmissionAttribution({ sourceUrl })), []);
+  }
+});
+
+for (const [routeName, handlerName, body] of apiCases) {
+  test(`${routeName}: API recovers campaign fields from the source URL when hidden values are absent`, async () => {
+    let submitted;
+    const route = loadTs(
+      `app/api/${routeName}/route.ts`,
+      {},
+      {
+        'next/server': { NextResponse: { json: (value, options) => ({ value, status: options?.status ?? 200 }) } },
+        '@/lib/hubspot': {
+          [handlerName]: async payload => {
+            submitted = payload;
+            return { id: 'contact' };
+          },
+        },
+      }
+    );
+    const response = await route.POST({
+      json: async () => ({ ...body, sourceUrl: `https://www.5flowtech.com/?${new URLSearchParams(campaign)}` }),
+      cookies: { get: () => undefined },
+    });
+    assert.equal(response.status, 200);
+    for (const [key, value] of Object.entries(campaign)) assert.equal(submitted[key], value, key);
+  });
+}
+
+test('notification message and dedicated contact fields contain the same campaign values, excluding hutk', async () => {
+  const writes = [];
+  const hubspot = loadTs('lib/hubspot.ts', {
+    console: { ...console, warn() {} },
+    fetch: async (_url, init) => {
+      writes.push(JSON.parse(init.body).properties);
+      return { ok: true, text: async () => JSON.stringify({ id: 'contact' }) };
+    },
+  });
+  await hubspot.createOrUpdateHubSpotWebsiteLead({
+    ...apiCases[0][2],
+    hutk,
+    sourceUrl: `https://www.5flowtech.com/?${new URLSearchParams(campaign)}`,
+  });
+  const properties = writes[0];
+  for (const [key, value] of Object.entries(campaign)) assert.equal(properties[key], value, key);
+  for (const expected of [
+    'UTM Source: linkedin',
+    'UTM Medium: paid_social',
+    'UTM Campaign: wave',
+    'UTM Content: ad1',
+    'UTM Term: artwork',
+    'Google Click ID: google-click',
+    'LinkedIn Click ID: linkedin-click',
+  ])
+    assert.ok(properties.n5flow_form_message.split('\n').includes(expected), expected);
+  assert.equal(properties.n5flow_form_message.includes(hutk), false);
+});

@@ -27,6 +27,11 @@ function campaignValues(input: Record<string, unknown>): CampaignAttribution {
   return values;
 }
 
+function campaignValuesFromSearch(search: string): CampaignAttribution {
+  const params = new URLSearchParams(search);
+  return campaignValues(Object.fromEntries(ATTRIBUTION_FIELDS.map(field => [field, params.get(field)])));
+}
+
 function validHutk(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const token = value.trim();
@@ -36,7 +41,20 @@ function validHutk(value: unknown): string | undefined {
 // Used by every API route. Empty values do not overwrite existing CRM attribution.
 export function readSubmissionAttribution(body: Record<string, unknown>, hutkCookie?: string): SubmissionAttribution {
   const hutk = validHutk(hutkCookie) || validHutk(body.hutk);
-  return { ...campaignValues(body), ...(hutk ? { hutk } : {}) };
+  let campaign = campaignValues(body);
+  // Older/cached clients may send only sourceUrl. Recover its campaign parameters
+  // server-side, but never mix a later URL's fields into a saved landing snapshot.
+  if (Object.keys(campaign).length === 0 && typeof body.sourceUrl === 'string') {
+    try {
+      const url = new URL(body.sourceUrl);
+      if (url.protocol === 'https:' || url.protocol === 'http:') {
+        campaign = campaignValuesFromSearch(url.search);
+      }
+    } catch {
+      // An invalid source URL must not block an otherwise valid submission.
+    }
+  }
+  return { ...campaign, ...(hutk ? { hutk } : {}) };
 }
 
 // Preserve one complete campaign snapshot, rather than mixing fields from different visits.
@@ -61,8 +79,7 @@ export function captureLandingAttribution(): CampaignAttribution {
     // Keep collection working in memory if storage is blocked or malformed.
   }
 
-  const params = new URLSearchParams(window.location.search || '');
-  const values = campaignValues(Object.fromEntries(ATTRIBUTION_FIELDS.map(field => [field, params.get(field)])));
+  const values = campaignValuesFromSearch(window.location.search || '');
   if (Object.keys(values).length > 0) {
     landingAttribution = values;
     try {

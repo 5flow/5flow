@@ -356,11 +356,24 @@ export async function createOrUpdateHubSpotPodcastNotificationLead(payload: Podc
 }
 
 function buildWebsiteLeadMessage(payload: WebsiteLeadPayload) {
+  const attribution = readSubmissionAttribution(payload);
+  const attributionLabels = {
+    utm_source: 'UTM Source',
+    utm_medium: 'UTM Medium',
+    utm_campaign: 'UTM Campaign',
+    utm_content: 'UTM Content',
+    utm_term: 'UTM Term',
+    gclid: 'Google Click ID',
+    li_fat_id: 'LinkedIn Click ID',
+  } as const;
   const lines = [
     payload.message ? `Message: ${payload.message}` : undefined,
     payload.requestType ? `Request Type: ${payload.requestType}` : undefined,
     `Subscribed to Marketing Information: ${payload.consentMarketing === true ? 'Yes' : 'No'}`,
     payload.zip ? `ZIP: ${payload.zip}` : undefined,
+    ...ATTRIBUTION_FIELDS.filter(field => attribution[field]).map(
+      field => `${attributionLabels[field]}: ${attribution[field]}`
+    ),
     payload.sourcePage ? `Source Page: ${payload.sourcePage}` : undefined,
     payload.sourceUrl ? `Source URL: ${payload.sourceUrl}` : undefined,
     payload.referrer ? `Referrer: ${payload.referrer}` : undefined,
